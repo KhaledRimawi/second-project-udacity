@@ -3,14 +3,21 @@ import { User, IUser } from "../models/User";
 import { generateToken } from "../helpers/jwt";
 import { parseId, ValidationError } from "../utils/validators";
 
-
+/**
+ * User Controller
+ * Handles all HTTP requests related to user operations
+ */
 type IdParams = { id: string };
 
 export class UserController {
-   
   constructor(private userModel: User) {}
 
-  async getAll(req: Request, res: Response) {
+  /**
+   * Get all users
+   * GET /api/users
+   * Requires authentication
+   */
+  async getAll(req: Request, res: Response): Promise<void> {
     try {
       const users = await this.userModel.getAll();
       res.json(users);
@@ -20,23 +27,59 @@ export class UserController {
     }
   }
 
-  async getById(req: Request<IdParams>, res: Response) {
+  /**
+   * Get user by ID
+   * GET /api/users/:id
+   * Requires authentication
+   */
+  async getById(req: Request<IdParams>, res: Response): Promise<void> {
     try {
       const id = parseId(req.params?.id, "user");
       const user = await this.userModel.getById(id);
-      if (!user) return res.status(404).json({ message: "User not found" });
+      
+      if (!user) {
+        res.status(404).json({ message: "User not found" });
+        return;
+      }
+      
       res.json(user);
     } catch (error) {
       if (error instanceof ValidationError) {
-        return res.status(400).json({ message: error.message });
+        res.status(400).json({ message: error.message });
+        return;
       }
       console.error("Error getting user by ID:", error);
       res.status(500).json({ message: "Internal server error" });
     }
   }
 
-  async create(req: Request, res: Response) {
+  /**
+   * Create a new user (Registration)
+   * POST /api/users
+   * No authentication required
+   * Returns user object with JWT token
+   */
+  async create(req: Request, res: Response): Promise<void> {
     try {
+      const { firstName, lastName, password } = req.body;
+
+      // Validate required fields
+      if (!firstName || !lastName || !password) {
+        res.status(400).json({ 
+          message: "Missing required fields: firstName, lastName, password" 
+        });
+        return;
+      }
+
+      // Check if user already exists
+      const userExists = await this.userModel.existsByFirstName(firstName);
+      if (userExists) {
+        res.status(409).json({ 
+          message: "User with this firstName already exists" 
+        });
+        return;
+      }
+
       const newUser = await this.userModel.create(req.body);
 
       const token = generateToken({
@@ -46,7 +89,11 @@ export class UserController {
       });
 
       res.status(201).json({
-        ...newUser,
+        user: {
+          id: newUser.id,
+          firstName: newUser.firstName,
+          lastName: newUser.lastName,
+        },
         token: token,
       });
     } catch (error) {
@@ -55,43 +102,85 @@ export class UserController {
     }
   }
 
-  async update(req: Request<IdParams>, res: Response) {
+  /**
+   * Update user information
+   * PUT /api/users/:id
+   * Requires authentication
+   */
+  async update(req: Request<IdParams>, res: Response): Promise<void> {
     try {
       const id = parseId(req.params?.id, "user");
       const updated = await this.userModel.update(id, req.body);
-      if (!updated) return res.status(404).json({ message: "User not found" });
-      res.json(updated);
+      
+      if (!updated) {
+        res.status(404).json({ message: "User not found" });
+        return;
+      }
+      
+      res.json({
+        id: updated.id,
+        firstName: updated.firstName,
+        lastName: updated.lastName,
+      });
     } catch (error) {
       if (error instanceof ValidationError) {
-        return res.status(400).json({ message: error.message });
+        res.status(400).json({ message: error.message });
+        return;
       }
       console.error("Error updating user:", error);
       res.status(500).json({ message: "Internal server error" });
     }
   }
 
-  async delete(req: Request<IdParams>, res: Response) {
+  /**
+   * Delete user
+   * DELETE /api/users/:id
+   * Requires authentication
+   */
+  async delete(req: Request<IdParams>, res: Response): Promise<void> {
     try {
       const id = parseId(req.params?.id, "user");
       const deleted = await this.userModel.delete(id);
-      if (!deleted) return res.status(404).json({ message: "User not found" });
-      res.json({ message: "User deleted" });
+      
+      if (!deleted) {
+        res.status(404).json({ message: "User not found" });
+        return;
+      }
+      
+      res.json({ message: "User deleted successfully" });
     } catch (error) {
       if (error instanceof ValidationError) {
-        return res.status(400).json({ message: error.message });
+        res.status(400).json({ message: error.message });
+        return;
       }
       console.error("Error deleting user:", error);
       res.status(500).json({ message: "Internal server error" });
     }
   }
 
-  async authenticateUser(req: Request, res: Response) {
+  /**
+   * Authenticate user (Login)
+   * POST /api/users/login
+   * No authentication required
+   * Returns user object with JWT token
+   */
+  async authenticateUser(req: Request, res: Response): Promise<void> {
     try {
       const { firstName, password } = req.body;
+
+      // Validate required fields
+      if (!firstName || !password) {
+        res.status(400).json({ 
+          message: "Missing required fields: firstName, password" 
+        });
+        return;
+      }
+
       const user = await this.userModel.authenticate(firstName, password);
 
       if (!user) {
-        return res.status(401).json({ message: "Invalid credentials" });
+        res.status(401).json({ message: "Invalid credentials" });
+        return;
       }
 
       const token = generateToken({
@@ -110,8 +199,8 @@ export class UserController {
         token: token,
       });
     } catch (err) {
-      console.error(err);
-      res.status(500).json({ error: "Server error" });
+      console.error("Error authenticating user:", err);
+      res.status(500).json({ message: "Internal server error" });
     }
   }
 }
