@@ -1,9 +1,9 @@
 {
-  "name": "creating_api_with_postgrsl_express",
+  "name": "second-project-udacity",
   "version": "1.0.0",
-  "description": "Online storefront backend app",
+  "description": "Storefront Backend API - Udacity Full Stack Nanodegree Project",
   "license": "ISC",
-  "author": "Abdelrahman Jaber",
+  "author": "Khaled Rimawi",
   "main": "server.ts",
   "scripts": {
     "prestart": "npm run build",

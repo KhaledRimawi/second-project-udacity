@@ -35,8 +35,8 @@ This application uses the following technologies and libraries:
 
 1. **Clone the repository**
 ```bash
-git clone <repository-url>
-cd creating_api_with_postgrsl_express
+git clone https://github.com/KhaledRimawi/second-project-udacity.git
+cd second-project-udacity
 ```
 
 2. **Install dependencies** (if running locally without Docker)
